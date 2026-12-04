@@ -3,15 +3,21 @@
 {
 	"name": "Centos 7",
 	"build": {
-		// Sets the run context to one level up instead of the .devcontainer folder.
-		"context": ".",
-		// Update the 'dockerFile' property if you aren't using the standard 'Dockerfile' filename.
 		"dockerfile": "Dockerfile",
-		//"cacheFrom": "type=registry,ref=ghcr.io/marco-cefetmg/ventoybuilder:latest"
+		"context": ".",
+		"cacheFrom": "type=registry,ref=ghcr.io/marco-cefetmg/ventoybuilder:latest"
 	},
 
 	// Features to add to the dev container. More info: https://containers.dev/features.
-	// "features": {},
+	"features": {
+		"ghcr.io/devcontainers/features/common-utils:2": {
+			"installZsh": "true",
+			"username": "vscode",
+			"userUid": "1000",
+			"userGid": "1000",
+			"upgradePackages": "false"
+		}
+	},
 
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
 	// "forwardPorts": [],
@@ -23,5 +29,6 @@
 	// "customizations": {},
 
 	// Uncomment to connect as an existing user other than the container default. More info: https://aka.ms/dev-containers-non-root.
+	"updateRemoteUserUID": true,
 	"remoteUser": "vscode"
 }

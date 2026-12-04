@@ -82,7 +82,9 @@ RUN sed -i \
         lz4 \
         squashfs-tools \
         #extras
-        sudo
+        sudo && \
+    yum clean all && \
+    rm -rf /var/cache/dnf
 
 # download compilers && Prepare environment
 RUN [ -d /opt/gcc-linaro-7.4.1-2019.02-x86_64_aarch64-linux-gnu ] || curl -fsSL https://github.com/ventoy/vtoytoolchain/releases/download/1.0/gcc-linaro-7.4.1-2019.02-x86_64_aarch64-linux-gnu.tar.xz | tar -xJf - -C /opt && \
