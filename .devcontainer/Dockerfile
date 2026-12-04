@@ -30,11 +30,9 @@ RUN curl -fsSL \
     sed -i 's/^[[:blank:]]*CT_LOG_PROGRESS_BAR=.*/# &/' .config && \
     sed -i 's/^CT_EXPAT_MIRRORS=.*/CT_EXPAT_MIRRORS="https:\/\/github\.com\/libexpat\/libexpat\/releases\/download\/R_\${CT_EXPAT_VERSION\/\/\.\/_} http:\/\/downloads\.sourceforge\.net\/project\/expat\/expat\/\${CT_EXPAT_VERSION}"/' .config && \
     echo 'CT_LOG_ALL=y' | tee -a .config && \
-    ct-ng build
-
-RUN tree -L 3 /home/builder/x86_64-linux-gnu/ && \
-    test -x /home/builder/x86_64-linux-gnu/sysroot/lib/ld-linux-x86-64.so.2 && \
-    find /home/builder/x86_64-linux-gnu/sysroot -name 'libstdc++.so.6' -print -quit | grep -q .
+    ct-ng build && \
+    test -x /home/builder/sysroot-build/x86_64-linux-gnu/x86_64-linux-gnu/sysroot/lib/ld-linux-x86-64.so.2 && \
+    find /home/builder/sysroot-build/x86_64-linux-gnu -name 'libstdc++.so.6' -print -quit | grep -q .
 
 USER root
 RUN curl -fsSL \
