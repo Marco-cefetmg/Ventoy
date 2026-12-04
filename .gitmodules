@@ -1,0 +1,3 @@
+[submodule "VDiskChain"]
+	path = VDiskChain
+	url = git@github.com:Marco-cefetmg/vdiskchain.git
