@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         patch python3-dev rsync texinfo unzip wget xz-utils && \
     rm -rf /var/lib/apt/lists/*
 
+RUN apt-get update && apt-get install -y --no-install-recommends tree
 RUN curl -fsSL https://github.com/crosstool-ng/crosstool-ng/releases/download/crosstool-ng-1.26.0/crosstool-ng-1.26.0.tar.bz2 \
         -o /tmp/crosstool-ng.tar.bz2 && \
     tar -xjf /tmp/crosstool-ng.tar.bz2 -C /tmp && \
@@ -22,7 +23,6 @@ USER builder
 WORKDIR /home/builder/sysroot-build
 ENV PATH="/opt/crosstool-ng/bin:${PATH}"
 
-RUN apt-get update && apt-get install -y --no-install-recommends tree
 RUN curl -fsSL \
         https://raw.githubusercontent.com/microsoft/vscode-linux-build-agent/main/x86_64-gcc-8.5.0-glibc-2.28.config \
         -o .config && \
