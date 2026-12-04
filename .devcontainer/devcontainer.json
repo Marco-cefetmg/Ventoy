@@ -5,7 +5,7 @@
 	"build": {
 		"dockerfile": "Dockerfile",
 		"context": ".",
-		"cacheFrom": "type=registry,ref=ghcr.io/marco-cefetmg/ventoybuilder:latest"
+		"cacheFrom": "ghcr.io/marco-cefetmg/ventoybuilder"
 	},
 
 	// Features to add to the dev container. More info: https://containers.dev/features.

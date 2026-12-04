@@ -1,4 +1,55 @@
+FROM ubuntu:22.04 AS vscode-compat
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        autoconf automake bison build-essential bzip2 ca-certificates curl flex gawk gperf \
+        help2man libncurses-dev libtool libtool-bin make meson ninja-build \
+        patch python3-dev rsync texinfo unzip wget xz-utils && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://github.com/crosstool-ng/crosstool-ng/releases/download/crosstool-ng-1.26.0/crosstool-ng-1.26.0.tar.bz2 \
+        -o /tmp/crosstool-ng.tar.bz2 && \
+    tar -xjf /tmp/crosstool-ng.tar.bz2 -C /tmp && \
+    cd /tmp/crosstool-ng-1.26.0 && \
+    ./configure --prefix=/opt/crosstool-ng && \
+    make -j2 && \
+    make install && \
+    rm -rf /tmp/crosstool-ng-1.26.0 /tmp/crosstool-ng.tar.bz2
+
+RUN useradd --create-home builder && \
+    mkdir -p /home/builder/sysroot-build && \
+    chown -R builder:builder /home/builder
+USER builder
+WORKDIR /home/builder/sysroot-build
+ENV PATH="/opt/crosstool-ng/bin:${PATH}"
+
+RUN curl -fsSL \
+        https://raw.githubusercontent.com/microsoft/vscode-linux-build-agent/main/x86_64-gcc-8.5.0-glibc-2.28.config \
+        -o .config && \
+    sed -i 's/^CT_PARALLEL_JOBS=.*/CT_PARALLEL_JOBS=2/' .config && \
+    ct-ng build && \
+    test -x /home/builder/x86_64-linux-gnu/sysroot/lib/ld-linux-x86-64.so.2 && \
+    find /home/builder/x86_64-linux-gnu/sysroot -name 'libstdc++.so.6' -print -quit | grep -q .
+
+USER root
+RUN curl -fsSL \
+        https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0.tar.bz2 \
+        -o /tmp/patchelf.tar.bz2 && \
+    tar -xjf /tmp/patchelf.tar.bz2 -C /tmp && \
+    cd /tmp/patchelf-0.18.0 && \
+    LDFLAGS=-static ./configure --prefix=/usr/local && \
+    make -j2 && \
+    make install DESTDIR=/tmp/patchelf-install && \
+    install -D -m 755 /tmp/patchelf-install/usr/local/bin/patchelf /opt/patchelf && \
+    rm -rf /tmp/patchelf-0.18.0 /tmp/patchelf.tar.bz2 /tmp/patchelf-install
+
 FROM centos:7
+
+COPY --from=vscode-compat /home/builder/x86_64-linux-gnu/sysroot/ /opt/vscode-sysroot/
+COPY --from=vscode-compat /opt/patchelf /usr/local/bin/patchelf
+
+ENV VSCODE_SERVER_CUSTOM_GLIBC_LINKER=/opt/vscode-sysroot/lib/ld-linux-x86-64.so.2 \
+    VSCODE_SERVER_CUSTOM_GLIBC_PATH=/opt/vscode-sysroot/lib:/opt/vscode-sysroot/lib64:/opt/vscode-sysroot/usr/lib:/opt/vscode-sysroot/usr/lib64 \
+    VSCODE_SERVER_PATCHELF_PATH=/usr/local/bin/patchelf
 
 ARG USERNAME=vscode
 ARG USER_UID=1000
