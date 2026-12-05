@@ -48,7 +48,8 @@ RUN curl -fsSL \
 
 FROM centos:7
 
-COPY --from=vscode-compat /home/builder/x86_64-linux-gnu/sysroot/ /opt/vscode-sysroot/
+COPY --from=vscode-compat /home/builder/sysroot-build/x86_64-linux-gnu/x86_64-linux-gnu/sysroot/ /opt/vscode-sysroot/
+# COPY --from=vscode-compat /home/builder/x86_64-linux-gnu/sysroot/ /opt/vscode-sysroot/
 COPY --from=vscode-compat /opt/patchelf /usr/local/bin/patchelf
 
 ENV VSCODE_SERVER_CUSTOM_GLIBC_LINKER=/opt/vscode-sysroot/lib/ld-linux-x86-64.so.2 \
