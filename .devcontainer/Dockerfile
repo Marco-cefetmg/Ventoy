@@ -3,7 +3,7 @@ FROM ubuntu:22.04 AS vscode-compat
 RUN apt-get update && apt-get install -y --no-install-recommends \
         autoconf automake bison build-essential bzip2 ca-certificates curl flex gawk gperf \
         help2man libncurses-dev libtool libtool-bin make meson ninja-build \
-        patch python3-dev rsync texinfo unzip wget xz-utils && \
+        patch python3-dev rsync texinfo unzip wget xz-utils tree zstd && \
     rm -rf /var/lib/apt/lists/*
 
 RUN apt-get update && apt-get install -y --no-install-recommends tree
@@ -23,7 +23,8 @@ USER builder
 WORKDIR /home/builder/sysroot-build
 ENV PATH="/opt/crosstool-ng/bin:${PATH}"
 
-RUN curl -fsSL \
+RUN exit 0 && \
+    curl -fsSL \
         https://raw.githubusercontent.com/microsoft/vscode-linux-build-agent/main/x86_64-gcc-8.5.0-glibc-2.28.config \
         -o .config && \
     sed -i "s/^CT_PARALLEL_JOBS=.*/CT_PARALLEL_JOBS=$(nproc)/" .config && \
@@ -31,6 +32,17 @@ RUN curl -fsSL \
     sed -i 's/^CT_EXPAT_MIRRORS=.*/CT_EXPAT_MIRRORS="https:\/\/github\.com\/libexpat\/libexpat\/releases\/download\/R_\${CT_EXPAT_VERSION\/\/\.\/_} http:\/\/downloads\.sourceforge\.net\/project\/expat\/expat\/\${CT_EXPAT_VERSION}"/' .config && \
     echo 'CT_LOG_ALL=y' | tee -a .config && \
     ct-ng build && \
+    test -x /home/builder/sysroot-build/x86_64-linux-gnu/x86_64-linux-gnu/sysroot/lib/ld-linux-x86-64.so.2 && \
+    find /home/builder/sysroot-build/x86_64-linux-gnu -name 'libstdc++.so.6' -print -quit | grep -q .
+
+# RUN exit 0 && \
+RUN WRKDIR="$PWD/x86_64-linux-gnu/x86_64-linux-gnu/sysroot" && \
+    mkdir -p "$WRKDIR" && \
+    curl -fsSL https://archlinux.org/packages/core/x86_64/glibc/download | tar -C "$WRKDIR" --zstd -xf - && \
+    curl -fsSL https://archlinux.org/packages/core/x86_64/lib32-glibc/download | tar -C "$WRKDIR" --zstd -xf - && \
+    curl -fsSL https://archlinux.org/packages/core/x86_64//libstdc++/download | tar -C "$WRKDIR" --zstd -xf - && \
+    ln -svf usr/lib "$WRKDIR"/lib64 && \
+    ln -svf usr/lib "$WRKDIR"/lib && \
     test -x /home/builder/sysroot-build/x86_64-linux-gnu/x86_64-linux-gnu/sysroot/lib/ld-linux-x86-64.so.2 && \
     find /home/builder/sysroot-build/x86_64-linux-gnu -name 'libstdc++.so.6' -print -quit | grep -q .
 
@@ -49,12 +61,20 @@ RUN curl -fsSL \
 FROM centos:7
 
 COPY --from=vscode-compat /home/builder/sysroot-build/x86_64-linux-gnu/x86_64-linux-gnu/sysroot/ /opt/vscode-sysroot/
-# COPY --from=vscode-compat /home/builder/x86_64-linux-gnu/sysroot/ /opt/vscode-sysroot/
+
 COPY --from=vscode-compat /opt/patchelf /usr/local/bin/patchelf
+RUN chmod 777 /usr/local/bin/patchelf
+RUN chmod -R 777 /opt/vscode-sysroot/
 
 ENV VSCODE_SERVER_CUSTOM_GLIBC_LINKER=/opt/vscode-sysroot/lib/ld-linux-x86-64.so.2 \
     VSCODE_SERVER_CUSTOM_GLIBC_PATH=/opt/vscode-sysroot/lib:/opt/vscode-sysroot/lib64:/opt/vscode-sysroot/usr/lib:/opt/vscode-sysroot/usr/lib64 \
-    VSCODE_SERVER_PATCHELF_PATH=/usr/local/bin/patchelf
+    VSCODE_SERVER_PATCHELF_PATH=/usr/local/bin/vscode-patchelf
+
+COPY --chmod=755 <<'EOT' /usr/local/bin/vscode-patchelf
+#!/bin/sh
+exec sudo -n /usr/local/bin/patchelf "$@"
+EOT
+
 
 ARG USERNAME=vscode
 ARG USER_UID=1000
@@ -67,7 +87,7 @@ RUN sed -i \
     -e 's/^#baseurl/baseurl/' \
     -e 's/mirror\.centos\.org/vault.centos.org/' \
     /etc/yum.repos.d/*.repo && \
-    yum -y -q install \
+    yum -y -q install --nogpgcheck \
         libXpm \
         net-tools \
         bzip2 \
@@ -285,6 +305,9 @@ RUN groupadd --gid "${USER_GID}" "${USERNAME}" \
         "${USERNAME}" \
     && echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/${USERNAME}" \
     && chmod 0440 "/etc/sudoers.d/${USERNAME}"
+
+RUN mkdir -p /home/${USERNAME}/.vscode-server && \
+    chown -R ${USER_UID}:${USER_GID} /home/${USERNAME}/.vscode-server
 
 USER ${USERNAME}
 WORKDIR /workspaces
